@@ -10,6 +10,7 @@ import numpy as np
 from scipy.signal import fftconvolve
 from scipy.ndimage import gaussian_filter1d
 
+# TODO fix this mess
 
 s = Layout()
 
@@ -647,7 +648,7 @@ Z_final, dwell_maps, surface_history = vas.process_full_target(
     dz=dz,#None,#dz,
     config=config,
     postprocess=postprocess,
-    sputter_yield_func=vas.default_sputter_yield,
+    sputter_yield_func=vas.sim_yield_eb2ev,
     verbose=False,
     slice_mode="envelope",#"yield_rate",#"envelope",
     max_yield_change=0.25,
