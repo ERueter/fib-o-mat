@@ -669,6 +669,9 @@ def process_full_target(
     if not np.isfinite(initial_slice_depth_factor) or initial_slice_depth_factor <= 0:
         raise ValueError("initial_slice_depth_factor must be a finite positive number")
 
+    # Resolve the sputter yield once (None -> Yamamura with the parameters of the config)
+    sputter_yield_func = _bind_sputter_yield_to_config(sputter_yield_func, config)
+
     n = config.n
     Z_current = np.zeros_like(Z_target, dtype=float)
     dwell_maps = []
