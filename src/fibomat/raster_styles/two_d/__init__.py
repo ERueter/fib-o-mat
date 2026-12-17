@@ -1,6 +1,7 @@
 """Raster styles for two dimensional shapes."""
 from fibomat.raster_styles.two_d.linebyline import LineByLine
 from fibomat.raster_styles.two_d.spiral import Spiral
+from fibomat.raster_styles.two_d.pixel_spiral import PixelSpiral
 
 try:
     from fibomat.raster_styles.two_d.contour_parallel import ContourParallel
@@ -18,4 +19,4 @@ except RuntimeError as _error:  # pragma: no cover
                 f'(pip install fibomat[experimental]). Original error: {_OPTIMIZE_ERROR}'
             )
 
-__all__ = ['ContourParallel', 'LineByLine', 'Spiral']
+__all__ = ['ContourParallel', 'LineByLine', 'Spiral', 'PixelSpiral']
