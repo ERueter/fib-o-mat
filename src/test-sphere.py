@@ -648,11 +648,15 @@ dz = 200e-9#250e-9 #7500 nm / 20 slices = 375e-9 250e-9 # 7500 nm /30 slices = 2
 Z_blurred = vas.preprocess_Z(Z_target, config, verbose = False)
 Z_final, dwell_maps, surface_history = vas.process_full_target(
     Z_target=Z_blurred,
-    dz=dz,
+    dz=dz,#None,#dz,
     config=config,
     postprocess=postprocess,
+    sputter_yield_func=vas.default_sputter_yield,
     verbose=False,
-    slice_mode="envelope",
+    slice_mode="envelope",#"yield_rate",#"envelope",
+    max_yield_change=0.25,
+    relative_yield_change=False,
+    initial_slice_count=0,
     record_surface_history=True
 )
 
@@ -660,7 +664,7 @@ vas.plot_surface_history(surface_history, Z_blurred, config)
 vas.evaluate_accuracy(Z_blurred, Z_final, dwell_maps, config)
 
 # save in current directory with filename simulation_results_sine
-np.savez("flatten-from-0-9-tangent-max-dwell-40-25p-mehr-slices-dz200nm-500nm-graben.npz",
+np.savez("calibration-5-um-flatten-from-0-9-tangent-500nm-graben.npz",
          Z_final=Z_final,
          dwell_maps=dwell_maps,
          Z_target=Z_blurred,

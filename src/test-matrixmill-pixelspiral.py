@@ -48,10 +48,10 @@ from fibomat.rasterizedpattern import RasterizedPattern
 # ----------------------------------------------------------------------------
 # Settings
 # ----------------------------------------------------------------------------
-NPZ_PATH = "/home/emma/Documents/FBI/fibomat-v.0.6/flatten-from-0-9-tangent-max-dwell-40-first-5-slices-halved-500nm-graben.npz"
-FILE_PREFIX = "max40-500nm-graben-first-5-slices-halved-pixelspiral"  # no '.' allowed (FEI backend cuts at the first '.')
+NPZ_PATH = "/home/emma/Documents/FBI/fibomat-v.0.6/constant-dwell-500nm.npz"
+FILE_PREFIX = "calibration-sil-5-um"  # no '.' allowed (FEI backend cuts at the first '.')
 
-FOV_UM = 30.0                 # field of view of the vasile grid (n * dx)
+FOV_UM = 30              # field of view of the vasile grid (n * dx)
 PATTERN_RADIUS_NM = 11500     # pixels with centre radius <= this are milled
 
 MAX_VISIT_US = 1.0            # longest single visit; sets n_rep

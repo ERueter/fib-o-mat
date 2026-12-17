@@ -313,6 +313,24 @@ def katja_sputter_yield_sim(theta_rad):
     angles, yields = _load_katja_sputter_yield_sim_data()
     return np.interp(angle_deg, angles, yields, left=yields[0], right=0.0)
 
+
+@lru_cache(maxsize=1)
+def _load_default_sputter_yield_data():
+    data_path = Path(__file__).with_name("ga_sic_zbl_5x1000_5keV_Eb0_yield.csv")
+    data = np.loadtxt(data_path, delimiter=",", skiprows=1)
+    return data[:, 0], data[:, 1]
+
+
+def default_sputter_yield(theta_rad):
+    """Interpolate Katja's fitted sputter yield for angles in radians.
+
+    The CSV is loaded only once. Values above its 89-degree range are zero,
+    matching the extrapolation policy of :func:`sim_yield_eb2ev`.
+    """
+    angle_deg = np.rad2deg(np.asarray(theta_rad))
+    angles, yields = _load_default_sputter_yield_data()
+    return np.interp(angle_deg, angles, yields, left=yields[0], right=0.0)
+
 ########################################################################
 
 def update_S_from_Z(
@@ -407,7 +425,15 @@ def preprocess_Z(Z, config: ProcessConfig, verbose=False):
     return Z_blur
 
 
-def compute_slice_target(Z_target, Z_current, dz, slice_idx, num_slices, slice_mode="residual"):
+def compute_slice_target(
+    Z_target,
+    Z_current,
+    dz,
+    slice_idx,
+    num_slices,
+    slice_mode="residual",
+    envelope_fractions=None,
+):
     """
     Compute the target removal for a slice.
 
@@ -417,19 +443,34 @@ def compute_slice_target(Z_target, Z_current, dz, slice_idx, num_slices, slice_m
         dz: maximum depth per slice
         slice_idx: current slice index (0-based)
         num_slices: total number of slices
-        slice_mode: 'residual' or 'envelope'
+        slice_mode: 'residual', 'envelope' or 'yield_rate'
+        envelope_fractions: only for 'yield_rate': increasing fractions
+            f_1 < ... < f_N = 1 of the final depth reached after each slice,
+            e.g. from :func:`compute_yield_rate_schedule`.
 
     The 'envelope' mode limits each point based on its own target depth
     budget across the total number of slices. This prevents shallow points
     from being removed too aggressively early.
+
+    The 'yield_rate' mode works like 'envelope' (the surface after slice k is
+    planned as ``f_k * Z_target``, so every point that still has depth left is
+    milled in every slice and no point is finished early), but the fractions
+    ``f_k`` are not equidistant: they are chosen such that the sputter yield
+    changes by at most a given amount from one slice to the next.
     """
     if slice_mode == "residual":
         return np.clip(Z_target - Z_current, 0, dz)
 
-    if slice_mode == "envelope":
+    if slice_mode in ("envelope", "yield_rate"):
+        if slice_mode == "envelope":
+            fractions = np.arange(1, num_slices + 1) / num_slices
+        else:
+            if envelope_fractions is None:
+                raise ValueError("slice_mode='yield_rate' needs envelope_fractions")
+            fractions = np.asarray(envelope_fractions, dtype=float)
         # Try successive envelopes until one produces a non-zero increment
-        for k in range(slice_idx + 1, num_slices + 1):
-            envelope = Z_target * k / num_slices
+        for k in range(slice_idx, len(fractions)):
+            envelope = Z_target * fractions[k]
             diff = np.clip(envelope - Z_current, 0, dz)
 
             if np.any(diff > 0):
@@ -437,6 +478,128 @@ def compute_slice_target(Z_target, Z_current, dz, slice_idx, num_slices, slice_m
         return diff
 
     raise ValueError(f"Unknown slice_mode: {slice_mode}")
+
+
+def compute_yield_rate_schedule(
+    Z_target,
+    config: ProcessConfig,
+    max_yield_change: float,
+    sputter_yield_func: Callable,
+    dz: Optional[float] = None,
+    relative: bool = False,
+    initial_slice_count: int = 0,
+    initial_slice_depth_factor: float = 1.0,
+    min_fraction_step: float = 1e-4,
+    max_slices: int = 10000,
+    n_slope_bins: int = 4096,
+    n_substeps: int = 8,
+):
+    """Plan the envelope fractions for ``slice_mode='yield_rate'``.
+
+    The surface after slice k is planned as ``f_k * Z_target``. Because the
+    gradient used by :func:`update_S_from_Z` is linear in Z, the slope of the
+    planned surface is ``f * |grad Z_target|`` and the incidence angle is
+    ``arctan(f * |grad Z_target|)``. Starting at f = 0, each step ``df`` is made
+    as large as possible such that, at every pixel and for every intermediate
+    fraction in (f, f + df], the sputter yield differs from the yield at f by
+    at most ``max_yield_change``. Flat, early stages therefore get large
+    slices; steep stages (where the yield curve is steep) get many small ones.
+
+    Args:
+        Z_target: final (blurred) target depth matrix
+        config: run parameters (used for the gradient)
+        max_yield_change: allowed yield change per slice; absolute (atoms/ion)
+            or, if ``relative`` is True, relative to the yield at the start of
+            the slice (e.g. 0.1 = 10 %)
+        sputter_yield_func: yield as function of the incidence angle in rad
+        dz: optional cap on the planned depth per slice (None = no cap)
+        initial_slice_count, initial_slice_depth_factor: the first
+            ``initial_slice_count`` slices have their depth cap multiplied by
+            ``initial_slice_depth_factor`` (only if ``dz`` is given)
+        min_fraction_step: smallest allowed df; if the yield criterion would
+            need smaller steps, this step is used anyway (with a warning)
+        max_slices: safety limit for the number of slices
+        n_slope_bins: slopes are binned into this many values for speed
+        n_substeps: intermediate fractions checked per step, so that passing
+            over a maximum of the yield curve is not missed
+
+    Returns:
+        Array of fractions f_1 < f_2 < ... < f_N = 1.
+    """
+    if not np.isfinite(max_yield_change) or max_yield_change <= 0:
+        raise ValueError("max_yield_change must be a finite positive number")
+    if not 0 < min_fraction_step <= 1:
+        raise ValueError("min_fraction_step must be in (0, 1]")
+
+    max_depth = float(np.max(Z_target))
+    if max_depth <= 0:
+        return np.array([1.0])
+
+    # slope of the full target; slope of f * Z_target is f * slope
+    dzdx, dzdy = compute_grad(Z_target, config)
+    slope = np.sqrt(dzdx**2 + dzdy**2)
+    slope_max = float(slope.max())
+    if slope_max == 0:
+        slopes = np.zeros(1)
+    else:
+        bins = np.unique(np.round(slope / slope_max * (n_slope_bins - 1)))
+        slopes = bins * slope_max / (n_slope_bins - 1)
+
+    def yield_at(f):
+        # same angle clipping as update_S_from_Z
+        cos_theta = np.clip(1.0 / np.sqrt(1.0 + np.multiply.outer(f, slopes) ** 2), 1e-3, 1.0)
+        return np.asarray(sputter_yield_func(np.arccos(cos_theta)), dtype=float)
+
+    def step_ok(f, df, S_f):
+        sub = f + df * np.arange(1, n_substeps + 1) / n_substeps
+        change = np.abs(yield_at(sub) - S_f)
+        if relative:
+            change = change / np.maximum(np.abs(S_f), 1e-12)
+        return change.max() <= max_yield_change
+
+    fractions = []
+    f = 0.0
+    n_forced = 0
+    while f < 1.0 - 1e-12:
+        if len(fractions) >= max_slices:
+            raise RuntimeError(
+                f"yield_rate schedule needs more than max_slices={max_slices} slices "
+                f"(reached f={f:.4f}); increase max_yield_change"
+            )
+        df_max = 1.0 - f
+        if dz is not None:
+            cap = dz * initial_slice_depth_factor if len(fractions) < initial_slice_count else dz
+            df_max = min(df_max, cap / max_depth)
+
+        S_f = yield_at(f)
+        if step_ok(f, df_max, S_f):
+            df = df_max
+        elif not step_ok(f, min(min_fraction_step, df_max), S_f):
+            df = min(min_fraction_step, df_max)
+            n_forced += 1
+        else:
+            lo, hi = min(min_fraction_step, df_max), df_max  # ok(lo), not ok(hi)
+            for _ in range(40):
+                mid = 0.5 * (lo + hi)
+                if step_ok(f, mid, S_f):
+                    lo = mid
+                else:
+                    hi = mid
+                if hi - lo < 1e-6 * hi:
+                    break
+            df = lo
+
+        f = min(1.0, f + df)
+        if 1.0 - f < 1e-9:
+            f = 1.0
+        fractions.append(f)
+
+    if n_forced:
+        print(
+            f"Warning: {n_forced} slices of the yield_rate schedule hit "
+            f"min_fraction_step={min_fraction_step} and exceed max_yield_change."
+        )
+    return np.array(fractions)
 
 
 def _get_num_slices(max_depth, dz, initial_slice_count, initial_slice_depth_factor):
@@ -533,27 +696,61 @@ def process_full_target(
     total_passes=None,
     initial_slice_count: int = 5,
     initial_slice_depth_factor: float = 0.5,
+    sputter_yield_func: Callable = large_angle_sputter_yield,
+    max_yield_change: Optional[float] = None,
+    relative_yield_change: bool = False,
+    min_fraction_step: float = 1e-4,
 ):
     """Simulate milling in slices, optionally using shallower initial slices.
 
     ``initial_slice_count`` slices are capped at
     ``dz * initial_slice_depth_factor`` before regular ``dz`` slices are used.
+
+    ``slice_mode='yield_rate'`` (needs ``max_yield_change``): the slices are
+    planned as envelopes like in 'envelope' mode, but their depths are chosen
+    so that the sputter yield changes by at most ``max_yield_change`` per slice
+    (relative to the yield at the slice start if ``relative_yield_change``),
+    see :func:`compute_yield_rate_schedule`. ``dz`` is then only an upper cap
+    on the depth of a slice and may be None (no cap).
     """
     if not isinstance(initial_slice_count, int) or initial_slice_count < 0:
         raise ValueError("initial_slice_count must be a non-negative integer")
     if not np.isfinite(initial_slice_depth_factor) or initial_slice_depth_factor <= 0:
         raise ValueError("initial_slice_depth_factor must be a finite positive number")
-    
+
     n = config.n
     Z_current = np.zeros_like(Z_target, dtype=float)
     dwell_maps = []
     surface_history = []
-    num_slices = _get_num_slices(
-        Z_target.max(),
-        dz,
-        initial_slice_count,
-        initial_slice_depth_factor,
-    )
+    envelope_fractions = None
+    if slice_mode == "yield_rate":
+        if max_yield_change is None:
+            raise ValueError("slice_mode='yield_rate' needs max_yield_change")
+        envelope_fractions = compute_yield_rate_schedule(
+            Z_target,
+            config,
+            max_yield_change,
+            sputter_yield_func,
+            dz=dz,
+            relative=relative_yield_change,
+            initial_slice_count=initial_slice_count,
+            initial_slice_depth_factor=initial_slice_depth_factor,
+            min_fraction_step=min_fraction_step,
+        )
+        num_slices = len(envelope_fractions)
+        if verbose:
+            depths = np.diff(np.concatenate(([0.0], envelope_fractions))) * Z_target.max()
+            print(f"yield_rate schedule: {num_slices} slices, max depth per slice "
+                  + ", ".join(f"{d*1e9:.0f}" for d in depths) + " nm")
+    else:
+        if dz is None:
+            raise ValueError(f"slice_mode='{slice_mode}' needs dz")
+        num_slices = _get_num_slices(
+            Z_target.max(),
+            dz,
+            initial_slice_count,
+            initial_slice_depth_factor,
+        )
 
     if total_passes is not None:
         passes_per_slice = total_passes // num_slices
@@ -561,7 +758,7 @@ def process_full_target(
         if verbose:
             print(f"Using total_passes={total_passes}: {passes_per_slice} passes per slice + 1 extra for first {extra_passes} slices")
 
-    if verbose:
+    if verbose and dz is not None:
         print(f"Starting Slice-Simulation: {num_slices} Slices à {dz*1e9:.1f} nm")
         if initial_slice_count:
             print(
@@ -579,11 +776,14 @@ def process_full_target(
                 break
 
         # targeted slice depth
-        slice_depth_limit = (
-            dz * initial_slice_depth_factor
-            if s < initial_slice_count
-            else dz
-        )
+        if dz is None:
+            slice_depth_limit = np.inf
+        else:
+            slice_depth_limit = (
+                dz * initial_slice_depth_factor
+                if s < initial_slice_count
+                else dz
+            )
         D_slice = compute_slice_target(
             Z_target,
             Z_current,
@@ -591,6 +791,7 @@ def process_full_target(
             s,
             num_slices,
             slice_mode=slice_mode,
+            envelope_fractions=envelope_fractions,
         )
         if np.all(D_slice == 0):
             if verbose: print("Target profile reached.")
@@ -607,7 +808,7 @@ def process_full_target(
 
         D_scaled = D_vec / scale
 
-        S_theta = update_S_from_Z(Z_current, config, sputter_yield_func=large_angle_sputter_yield, verbose=False)
+        S_theta = update_S_from_Z(Z_current, config, sputter_yield_func=sputter_yield_func, verbose=False)
         depth_scale = config.material_scale
 
         # Matrices for current surface profile
