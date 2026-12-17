@@ -11,13 +11,13 @@ def test_exports():
     assert set(raster_styles.__all__) == {'RasterStyle', 'zero_d', 'one_d', 'two_d', 'ScanSequence'}
     assert set(zero_d.__all__) == {'SingleSpot', 'PreRasterized'}
     assert one_d.__all__ == ['Curve']
-    assert set(two_d.__all__) == {'ContourParallel', 'LineByLine', 'Spiral'}
+    assert set(two_d.__all__) == {'ContourParallel', 'LineByLine', 'Spiral', 'PixelSpiral'}
 
 
 def test_star_import_works():
     namespace = {}
     exec('from fibomat.raster_styles.two_d import *', namespace)  # pylint: disable=exec-used
-    assert {'ContourParallel', 'LineByLine', 'Spiral'} <= set(namespace)
+    assert {'ContourParallel', 'LineByLine', 'Spiral', 'PixelSpiral'} <= set(namespace)
 
 
 def test_linear_is_removed():
