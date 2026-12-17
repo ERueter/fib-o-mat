@@ -389,6 +389,18 @@ The following plot colors the shapes by their dwell time (source: `examples/svg_
 
     Layout exported with the SVG backend; the dwell times are encoded by the color map ``viridis``.
 
+Patterning time
++++++++++++++++
+
+:class:`~fibomat.default_backends.PatterningDurationCalculator` estimates the patterning time of a layout without rasterizing it. ::
+
+    from fibomat.default_backends import PatterningDurationCalculator
+
+    calculator = layout.export(PatterningDurationCalculator, current=100 * unit('pA'))
+    calculator.print()
+
+For a mill with dwell time and number of repeats, the time is ``number of dwell points * repeats * dwell time``. For a :class:`~fibomat.mill.DoseMill` with a dose, the time is the charge which has to be delivered divided by the beam current: the dose times the length (line dose), the area (area dose) or one spot (spot dose). The spot size and the pitches do not change this charge, so they are not needed. The estimate neglects the overhead of the beam (e.g. flyback between lines) and is therefore a lower bound.
+
 Ion beam simulation
 +++++++++++++++++++
 

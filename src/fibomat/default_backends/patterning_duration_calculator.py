@@ -1,7 +1,8 @@
 """Provides the :class:`PatterningDurationCalculator`, which estimates the patterning time of a layout.
 
-The estimate does not rasterize the patterns: the number of dwell points is calculated from the size of the shape
-(length of the outline or area) and the pitches of the raster style.
+The estimate does not rasterize the patterns. For a mill with repeats, the number of dwell points is calculated from
+the size of the shape (length of the outline or area) and the pitches of the raster style. For a dose mill (no repeats),
+the time is the charge which has to be delivered divided by the beam current: the dose times the length, area or spot.
 
 Example::
 
@@ -20,8 +21,12 @@ from fibomat import composite_shapes, shapes
 from fibomat.backend import BackendBase
 from fibomat.layout.pattern import Pattern
 from fibomat.layout.site import Site
+from fibomat.mill.dose_mill import DoseMill
 from fibomat.raster_styles import one_d, two_d, zero_d
-from fibomat.units import CurrentDimension, DimFloat, TimeDimension, check_units, ureg
+from fibomat.units import (
+    AreaDoseDimension, CurrentDimension, DimensionError, DimFloat, LineDoseDimension, SpotDoseDimension, TimeDimension,
+    check_units, ureg
+)
 
 
 __all__ = ['PatterningDurationCalculator']
@@ -45,8 +50,14 @@ class PatterningDurationCalculator(BackendBase):
     Supported are spots (:class:`~fibomat.raster_styles.zero_d.SingleSpot`), curves
     (:class:`~fibomat.raster_styles.one_d.Curve`) and areas filled with lines
     (:class:`~fibomat.raster_styles.two_d.LineByLine` with a :class:`~fibomat.raster_styles.one_d.Curve` as line
-    style). The mill must be a :class:`~fibomat.mill.Mill` (or provide the settings ``dwell_time`` and ``repeats``).
-    The duration is ``number of dwell points * repeats * dwell time``.
+    style). The mill must be a :class:`~fibomat.mill.Mill` (or provide the settings ``dwell_time`` and ``repeats``)
+    or a :class:`~fibomat.mill.DoseMill` with a dose.
+
+    The duration of a mill with repeats is ``number of dwell points * repeats * dwell time``. The duration of a dose
+    mill is ``dose * extent / current``, where the extent is the length of the outline (line dose), the area (area dose,
+    areas filled with lines) or one spot (spot dose). The dose must have the dimension of the raster style: a spot
+    dose for spots, a line dose for curves and an area dose for areas. The estimate neglects the overhead of the beam
+    (e.g. flyback between the lines), so it is a lower bound.
     """
 
     @check_units
@@ -170,13 +181,47 @@ class PatterningDurationCalculator(BackendBase):
             return abs(float(shape.area))
         return abs(float(shape.to_arc_spline().area))
 
+    def _estimate_from_dose(self, ptn: Pattern) -> pint.Quantity:
+        """Estimate the duration of a pattern with a dose: the charge (dose times extent) divided by the current.
+
+        Raises:
+            DimensionError: Raised if the dose does not have the dimension of the raster style.
+            NotImplementedError: Raised for raster styles which are not supported.
+        """
+        style = ptn.raster_style
+        shape, length_unit = ptn.dim_shape.shape, ptn.dim_shape.unit
+        dose = ptn.mill.dose
+
+        if isinstance(style, zero_d.SingleSpot):
+            dimension, extent = SpotDoseDimension, 1. * ureg.dimensionless
+        elif isinstance(style, one_d.Curve):
+            dimension = LineDoseDimension
+            extent = self._curve_length(shape) * length_unit
+        elif isinstance(style, two_d.LineByLine) and isinstance(style.line_style, one_d.Curve):
+            dimension = AreaDoseDimension
+            extent = self._area(shape) * length_unit ** 2
+        else:
+            raise NotImplementedError(f'The duration of the raster style {style!r} cannot be estimated from a dose.')
+
+        if not dimension.matches(dose.quantity):
+            raise DimensionError(
+                f'The raster style {type(style).__name__} needs a {dimension.__name__} (e.g. '
+                f'{dimension.pint_dimension}), but the dose of the mill is {dose.units:~P}.'
+            )
+
+        return ((dose.quantity * extent) / self._current.quantity).to('s')
+
     def _estimate(self, ptn: Pattern) -> pint.Quantity:
         """Estimate the duration of a pattern.
 
         Raises:
+            DimensionError: Raised if the dose of a dose mill does not fit to the raster style.
             NotImplementedError: Raised for raster styles which are not supported.
             TypeError: Raised if the mill does not have a dwell time and repeats.
         """
+        if isinstance(ptn.mill, DoseMill) and ptn.mill.repeats is None:
+            return self._estimate_from_dose(ptn)
+
         style = ptn.raster_style
         shape, length_unit = ptn.dim_shape.shape, ptn.dim_shape.unit
 

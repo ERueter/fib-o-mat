@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `PatterningDurationCalculator` estimates the time of a `DoseMill` with a dose (no repeats): the dose times the length (line dose), the area (area dose) or one spot (spot dose), divided by the beam current. The spot size is not needed. Mills with repeats are estimated as before.
+
+
 ## [0.8.2] - 2026-11-04
 
 ### Fixed
