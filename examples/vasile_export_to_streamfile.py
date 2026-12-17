@@ -10,9 +10,6 @@ instead of precomputed points:
     pixel centres inside the circle along the spiral, rounds to 25 ns with error
     diffusion (both visits of a pixel together) and skips visits with 0 ns.
 
-Run from fib-o-mat/src with the project venv, e.g.
-    ../.venv/bin/python test-matrixmill-pixelspiral-v2.py --out-dir ~/streamfiles
-    ../.venv/bin/python test-matrixmill-pixelspiral-v2.py --dry-run
 """
 import argparse
 import contextlib
@@ -34,8 +31,8 @@ from fibomat.units import unit
 # ----------------------------------------------------------------------------
 # Settings (same as test-matrixmill-pixelspiral.py)
 # ----------------------------------------------------------------------------
-NPZ_PATH = "/home/emma/Documents/FBI/fibomat-v.0.6/constant-dwell-500nm.npz"
-FILE_PREFIX = "TEST-calibration-sil-5-um"  # no '.' allowed (FEI backend cuts at the first '.')
+NPZ_PATH = "PATH"
+FILE_PREFIX = "OUTPUT-NAME"  # no '.' allowed (FEI backend cuts at the first '.')
 
 FOV_UM = 30                   # field of view of the vasile grid (n * dx)
 PATTERN_RADIUS_NM = 11500     # pixels with centre radius <= this are milled
