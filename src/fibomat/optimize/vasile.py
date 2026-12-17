@@ -645,7 +645,7 @@ def process_full_target(
     slice_mode="residual",
     record_surface_history=False,
     total_passes=None,
-    initial_slice_count: int = 5,
+    initial_slice_count: int = 0,
     initial_slice_depth_factor: float = 0.5,
     sputter_yield_func: Callable = None,
     max_yield_change: Optional[float] = None,
