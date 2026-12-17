@@ -32,7 +32,7 @@ from fibomat.raster_styles.rasterstyle import RasterStyle
 from fibomat.rasterizedpattern import RasterizedPattern
 from fibomat.shapes import DimShape
 from fibomat.shapes.arc_spline import ArcSplineCompatible
-from fibomat.units import DimFloat, LengthDimension, LengthUnit, TimeUnit, check_units, scale_to
+from fibomat.units import DimFloat, LengthDimension, LengthUnit, TimeDimension, TimeUnit, check_units, scale_to
 
 if t.TYPE_CHECKING:  # pragma: no cover
     from fibomat.shapes.arc_spline import ArcSpline
@@ -90,6 +90,57 @@ def _spiral_order(points: np.ndarray, center: np.ndarray, pitch: float) -> np.nd
     return np.argsort(arm + turns, kind='stable')
 
 
+def _quantize_along_path(dwell_times: np.ndarray, quantum: float, visits: int) -> np.ndarray:
+    """Round the dwell times to multiples of `quantum` and carry the rounding error to the next point.
+
+    The total time of all `visits` of a point (``visits * dwell_time``) is rounded, so the dose of a region is kept even
+    if single dwell times are much shorter than the quantum. Points without an intended dose (dwell time <= 0) get no
+    time and reset the carried error, so it is not dumped into regions which must not be exposed.
+
+    Args:
+        dwell_times (np.ndarray): dwell time per visit, in path order, shape (n,)
+        quantum (float): time quantum in the unit of `dwell_times`
+        visits (int): number of visits of every point per pass
+
+    Returns:
+        np.ndarray: number of quanta of all visits of every point together, shape (n,), dtype int64
+    """
+    steps = np.zeros(len(dwell_times), dtype=np.int64)
+    error = 0.
+    for k, value in enumerate(dwell_times):
+        if value <= 0.:
+            error = 0.
+            continue
+        wanted = visits * value + error
+        steps[k] = max(round(wanted / quantum), 0)
+        error = wanted - steps[k] * quantum
+    return steps
+
+
+def _without_zero_dwell(dwell_points: np.ndarray) -> np.ndarray:
+    """Remove the dwell points with a dwell time of 0 unless this changes the bounding box of the points.
+
+    Backends like :class:`~fibomat.default_backends.fei.FEIStreamFile` derive the field width and the centring from the
+    bounding box of the points, so it must not change.
+
+    Args:
+        dwell_points (np.ndarray): dwell points, shape (n, 3)
+
+    Returns:
+        np.ndarray: dwell points (all of them if the bounding box would change)
+    """
+    keep = dwell_points[:, 2] > 0
+    if not np.any(keep):
+        return dwell_points
+
+    positions = dwell_points[:, :2]
+    if np.any(positions[keep].min(axis=0) != positions.min(axis=0)) or \
+            np.any(positions[keep].max(axis=0) != positions.max(axis=0)):
+        return dwell_points
+
+    return dwell_points[keep]
+
+
 class PixelSpiral(RasterStyle):
     """Expose the centres of a square pixel grid inside a shape, sorted along an Archimedean spiral.
 
@@ -108,6 +159,12 @@ class PixelSpiral(RasterStyle):
     dwell time of the mill. Halve the dwell times if the dose per pass must stay the same. The whole pass is repeated
     ``mill.repeats`` times.
 
+    If a `time_quantum` is given (e.g. the time resolution of the instrument, 25 ns for 16 bit FEI stream files), the
+    dwell times are rounded to multiples of it and the rounding error is carried along the path (error diffusion), so
+    the dose is kept locally even if single dwell times are shorter than the quantum. With ``'out-in'`` and ``'in-out'``
+    the total time of both visits of a pixel is rounded and split between them (the outward visit gets the smaller
+    half). The error is carried along the outward path.
+
     .. note:: To expose a dwell time map exactly at its pixel centres, `pitch` must be the pixel size of the map and
         `grid_origin` the centre of one of its pixels (e.g. ``Vector(*matrix_mill.origin) * unit(matrix_mill.unit)``).
     """
@@ -118,6 +175,8 @@ class PixelSpiral(RasterStyle):
         pitch: DimFloat[LengthDimension],
         direction: str = 'outwards',
         grid_origin: t.Optional[DimVector] = None,
+        time_quantum: t.Optional[DimFloat[TimeDimension]] = None,
+        skip_zero_dwell: bool = False,
     ):
         """
         Args:
@@ -127,10 +186,14 @@ class PixelSpiral(RasterStyle):
                 (outwards, then the same points back inwards) or ``'in-out'`` (inwards, then back outwards).
             grid_origin (DimVector, optional): centre of one pixel of the grid, e.g. ``Vector(0, 0) * unit('µm')``.
                 Defaults to the origin of the coordinate system of the shape.
+            time_quantum (DimFloat[TimeDimension], optional): round the dwell times to multiples of this time with error
+                diffusion along the path, e.g. ``25 * unit('ns')``. Defaults to no rounding.
+            skip_zero_dwell (bool): leave out spots with a dwell time of 0 (e.g. after rounding), unless this changes
+                the bounding box of the spots of one pass.
 
         Raises:
-            DimensionError: Raised if pitch is not a dimensioned value or has not the dimension [length].
-            ValueError: Raised if pitch is not positive and finite or direction is not supported.
+            DimensionError: Raised if pitch or time_quantum have not the dimension [length] or [time].
+            ValueError: Raised if pitch or time_quantum are not positive and finite or direction is not supported.
             TypeError: Raised if grid_origin is neither None nor a DimVector.
         """
         self._pitch = check_length(pitch, 'pitch')
@@ -145,10 +208,17 @@ class PixelSpiral(RasterStyle):
             )
         self._grid_origin = grid_origin
 
+        if time_quantum is not None and (not math.isfinite(time_quantum.magnitude) or time_quantum.magnitude <= 0.):
+            raise ValueError(f'time_quantum must be positive and finite, got {time_quantum!r}.')
+        self._time_quantum = time_quantum
+
+        self._skip_zero_dwell = bool(skip_zero_dwell)
+
     def __repr__(self) -> str:
         return (
             f'{self.__class__.__name__}(pitch={self._pitch!r}, direction={self._direction!r}, '
-            f'grid_origin={self._grid_origin!r})'
+            f'grid_origin={self._grid_origin!r}, time_quantum={self._time_quantum!r}, '
+            f'skip_zero_dwell={self._skip_zero_dwell!r})'
         )
 
     @property
@@ -181,6 +251,24 @@ class PixelSpiral(RasterStyle):
             get
         """
         return self._grid_origin
+
+    @property
+    def time_quantum(self) -> t.Optional[DimFloat[TimeDimension]]:
+        """Time quantum the dwell times are rounded to (None: no rounding).
+
+        Access:
+            get
+        """
+        return self._time_quantum
+
+    @property
+    def skip_zero_dwell(self) -> bool:
+        """If True, spots with a dwell time of 0 are left out (unless this changes the bounding box).
+
+        Access:
+            get
+        """
+        return self._skip_zero_dwell
 
     def _pixel_centres(self, curve: ArcSpline, pitch: float, origin: np.ndarray) -> np.ndarray:
         """Pixel centres inside the closed curve, in row-major order (rows of constant y, increasing x).
@@ -246,19 +334,34 @@ class PixelSpiral(RasterStyle):
         bbox_center = curve.bounding_box.center
         centres = centres[_spiral_order(centres, np.array([bbox_center.x, bbox_center.y]), pitch)]
 
-        dwell_points = np.empty((len(centres), 3))
-        dwell_points[:, :2] = centres * position_scale(dim_shape.unit, out_length_unit)
+        positions = centres * position_scale(dim_shape.unit, out_length_unit)  # outward path order
 
         if isinstance(mill, Mill):
-            dwell_points[:, 2] = scale_to(out_time_unit, mill.dwell_time)
+            dwell_times = np.full(len(positions), scale_to(out_time_unit, mill.dwell_time))
         else:
-            dwell_points[:, 2] = [scale_to(out_time_unit, mill.dwell_time(point)) for point in dwell_points[:, :2]]
+            dwell_times = np.array([scale_to(out_time_unit, mill.dwell_time(point)) for point in positions])
 
-        if self._direction == 'inwards':
-            dwell_points = dwell_points[::-1]
-        elif self._direction == 'out-in':
-            dwell_points = np.concatenate([dwell_points, dwell_points[::-1]])
-        elif self._direction == 'in-out':
-            dwell_points = np.concatenate([dwell_points[::-1], dwell_points])
+        quantum = None if self._time_quantum is None else scale_to(out_time_unit, self._time_quantum)
+
+        if self._direction in ('out-in', 'in-out'):
+            if quantum is None:
+                outward_times, inward_times = dwell_times, dwell_times
+            else:
+                steps = _quantize_along_path(dwell_times, quantum, visits=2)
+                outward_steps = steps // 2
+                outward_times, inward_times = outward_steps * quantum, (steps - outward_steps) * quantum
+
+            outward = np.column_stack([positions, outward_times])
+            inward = np.column_stack([positions, inward_times])[::-1]
+            dwell_points = np.concatenate([outward, inward] if self._direction == 'out-in' else [inward, outward])
+        else:
+            dwell_points = np.column_stack([positions, dwell_times])
+            if self._direction == 'inwards':
+                dwell_points = dwell_points[::-1]
+            if quantum is not None:
+                dwell_points[:, 2] = _quantize_along_path(dwell_points[:, 2], quantum, visits=1) * quantum
+
+        if self._skip_zero_dwell:
+            dwell_points = _without_zero_dwell(dwell_points)
 
         return RasterizedPattern(apply_repeats(dwell_points, mill.repeats), out_length_unit, out_time_unit)
