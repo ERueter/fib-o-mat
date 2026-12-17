@@ -24,7 +24,7 @@ class ProcessConfig:
     h: Atoms per m^3
     f_xy : Ion Flux [ions / (m^2 s)]
     R: times of sigma after which Beam is assumed as zero
-    Y0, p, q: Parameters from Yamamura-Formula. 
+    Y0, p, q: Parameters from Yamamura-Formula, must be set if the Yamamura sputter yield is used, i.e. if no ``sputter_yield_func`` is given.
     material_scale: Optional measured scale for the combined factor Y0 * f_xy / h.
         If provided, it overrides the analytical default and is used directly as the
         constant depth scale in the simplified milling model. # TODO make material_scale compatible with non-yamamura!!!
@@ -38,9 +38,9 @@ class ProcessConfig:
     h: float = 9.6e28 
     f_xy: int = 7.2e22 
     R: int = 3
-    Y0: float = 1
-    p: float = -1.53
-    q: float = -0.175
+    Y0: Optional[float] = None
+    p: Optional[float] = None
+    q: Optional[float] = None
     material_scale: Optional[float] = None
     sigma_smooth: float = 1.0
     use_numpy_grad: bool = True
@@ -222,11 +222,22 @@ def compute_grad(Z, config: ProcessConfig, verbose=False):
     return dzdx, dzdy
 
 ##################### Example Sputter Yield Functions #####################
-def yamamura_sputter_yield(theta, Y0,p=-1.53, q=-0.175):
+def yamamura_sputter_yield(theta, Y0: Optional[float] = None, p: Optional[float] = None, q: Optional[float] = None):
     """Return the Yamamura sputter yield for incidence angle ``theta``.
 
-    ``theta`` is given in radians and may be a scalar or a NumPy array.
+    ``theta`` is given in radians and may be a scalar or a NumPy array. ``Y0``, ``p`` and ``q`` depend on the material
+    and the ion species, so they have no defaults.
+
+    Raises:
+        ValueError: Raised if ``Y0``, ``p`` or ``q`` is not given.
     """
+    missing = [name for name, value in (("Y0", Y0), ("p", p), ("q", q)) if value is None]
+    if missing:
+        raise ValueError(
+            f"The Yamamura sputter yield needs the parameters Y0, p and q, but {', '.join(missing)} "
+            f"{'is' if len(missing) == 1 else 'are'} not set. Set them in the ProcessConfig "
+            f"(e.g. ProcessConfig(..., Y0=0.95, p=-2.76, q=-0.68)) or pass your own sputter_yield_func."
+        )
     theta = np.asarray(theta)
     cos_theta = np.clip(np.cos(theta), 1e-3, 1.0)
     return Y0*(cos_theta**p) * np.exp(q * (1.0 / cos_theta - 1.0))
