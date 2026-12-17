@@ -13,10 +13,6 @@ from typing import Optional, Callable
 from fibomat.units import QuantityType, has_time_dim, has_length_dim, Q_, U_
 from fibomat.units import Q_, scale_to
 
-
-# TODO whole package uses kind of annoying pixel-setup and is unitless. Should be unified with fibomat-unit-system for consistency and quality of life? On the other hand usability 
-# without fibomat would be cool, so shouldn't use fibomat-units but should stick to pixels?
-
 @dataclass
 class ProcessConfig:
     """
@@ -28,29 +24,28 @@ class ProcessConfig:
     h: Atoms per m^3
     f_xy : Ion Flux [ions / (m^2 s)]
     R: times of sigma after which Beam is assumed as zero
-    Y0, p, q: Parameters from Yamamura-Formula. TODO find reasonable default parameters
+    Y0, p, q: Parameters from Yamamura-Formula. 
     material_scale: Optional measured scale for the combined factor Y0 * f_xy / h.
         If provided, it overrides the analytical default and is used directly as the
         constant depth scale in the simplified milling model. # TODO make material_scale compatible with non-yamamura!!!
     sigma_smooth: Amount of smoothing to be applied to avoid numerical artefacts. 
     use_numpy_grad: If True, numpy.gradient is used instead of spectral gradient.
     """
-    n: int = 1000#400
-    dx: float = 20e-9#50e-9#0.025e-6 # eigentlich 20 nm
-    dy: float = 20e-9#50e-9#0.025e-6
-    sigma: float = 170e-9#400e-9#0.167e-6#0.2e-6  # 400 nm Halbwertsbreite
-    h: float = 9.6e28 # Wert für SiC jetzt #5e28 # lets try in m^3 #5e22 # atoms/cm^3
-    f_xy: int = 7.2e22 #1e19 # ions/cm^2s ?   #np.array = np.ones((n, n), dtype=np.uint8) * 1e19 # TODO save memory here
+    n: int = 1000
+    dx: float = 20e-9
+    dy: float = 20e-9
+    sigma: float = 170e-9#
+    h: float = 9.6e28 
+    f_xy: int = 7.2e22 
     R: int = 3
-    Y0: float = 1#1.75#0.8#2.5
-    p: float = -1.53#-2.5#-0.5 #das f
-    q: float = -0.175#-1#0.0
+    Y0: float = 1
+    p: float = -1.53
+    q: float = -0.175
     material_scale: Optional[float] = None
     sigma_smooth: float = 1.0
     use_numpy_grad: bool = True
 
     # optional inputs (created in __post_init__ when omitted)
-    #f_xy: Optional[np.ndarray] = None
     K: Optional[np.ndarray] = None
 
     # derived fields (not passed to constructor)
@@ -63,7 +58,6 @@ class ProcessConfig:
 
     def __post_init__(self):
         # ensure f_xy matches n if not provided
-        print("using second postinit")
         if self.f_xy is None:
             self.f_xy = 1e19
 
@@ -89,20 +83,16 @@ class ProcessConfig:
             self.material_scale = (
                 self.material_scale
                 if self.material_scale is not None
-                else (self.f_xy / self.h)#self.Y0 * (self.f_xy / self.h)
+                else (self.f_xy / self.h)
             )
 
-            print("sum over kernel K:", K.sum())
-            t_test = np.ones((self.n, self.n))
-            Z_test = fftconvolve(t_test, K) * self.material_scale
-            print("mean Z_test:", Z_test.mean())
 
 
 
 def compute_grad(Z, config: ProcessConfig, verbose=False):
     """
     Spectral discrete gradient implemantation for increased accuracy. Using fft for simplicicy which technically isn't optimal for all data.
-    Maybe switch to using https://pypi.org/project/spectral-derivatives/ later. Sometimes numpy has better accuracy and can be selected as well.
+    Maybe switch to using https://pypi.org/project/spectral-derivatives/ later. 
 
     Args: 
     Z: nd Array of the data which shall be differentiated
@@ -111,7 +101,7 @@ def compute_grad(Z, config: ProcessConfig, verbose=False):
 
     Returns:
     Gradient in x and y direction
-    TODO not working correctly, see example_sine.py
+    TODO  x-y swapped?
 
     """
     if config.sigma_smooth > 0:
@@ -263,73 +253,23 @@ def sim_yield_eb2ev(theta_rad):
 
 
 @lru_cache(maxsize=1)
-def _load_katja_sputter_yield_data():
-    data_path = Path(__file__).with_name("katja-simulation-fit-rille-sputteryield.csv")
+def _load_some_sputter_yield_data():
+    data_path = Path(__file__).with_name("file-name.csv")
     data = np.loadtxt(data_path, delimiter=",", skiprows=1)
     return data[:, 0], data[:, 1]
 
 
-def katja_sputter_yield(theta_rad):
+def some_sputteryield(theta_rad):
     """Interpolate Katja's fitted sputter yield for angles in radians.
 
     The CSV is loaded only once. Values above its 89-degree range are zero,
     matching the extrapolation policy of :func:`sim_yield_eb2ev`.
     """
     angle_deg = np.rad2deg(np.asarray(theta_rad))
-    angles, yields = _load_katja_sputter_yield_data()
-    return np.interp(angle_deg, angles, yields, left=yields[0], right=0.0)
-
-@lru_cache(maxsize=1)
-def _load_large_angle_sputter_yield_data():
-    data_path = Path(__file__).with_name("polynomial_sputter_yield_fit.csv")
-    data = np.loadtxt(data_path, delimiter=",", skiprows=1)
-    return data[:, 0], data[:, 1]
-
-
-def large_angle_sputter_yield(theta_rad):
-    """Interpolate Katja's fitted sputter yield for angles in radians.
-
-    The CSV is loaded only once. Values above its 89-degree range are zero,
-    matching the extrapolation policy of :func:`sim_yield_eb2ev`.
-    """
-    angle_deg = np.rad2deg(np.asarray(theta_rad))
-    angles, yields = _load_large_angle_sputter_yield_data()
-    return np.interp(angle_deg, angles, yields, left=yields[0], right=0.0)
-
-@lru_cache(maxsize=1)
-def _load_katja_sputter_yield_sim_data():
-    data_path = Path(__file__).with_name("katjas-claude-sputteryield-fit.csv")
-    data = np.loadtxt(data_path, delimiter=",", skiprows=1)
-    return data[:, 0], data[:, 1]
-
-
-def katja_sputter_yield_sim(theta_rad):
-    """Interpolate Katja's fitted sputter yield for angles in radians.
-
-    The CSV is loaded only once. Values above its 89-degree range are zero,
-    matching the extrapolation policy of :func:`sim_yield_eb2ev`.
-    """
-    angle_deg = np.rad2deg(np.asarray(theta_rad))
-    angles, yields = _load_katja_sputter_yield_sim_data()
+    angles, yields = _load_some_sputter_yield_data()
     return np.interp(angle_deg, angles, yields, left=yields[0], right=0.0)
 
 
-@lru_cache(maxsize=1)
-def _load_default_sputter_yield_data():
-    data_path = Path(__file__).with_name("ga_sic_zbl_5x1000_5keV_Eb0_yield.csv")
-    data = np.loadtxt(data_path, delimiter=",", skiprows=1)
-    return data[:, 0], data[:, 1]
-
-
-def default_sputter_yield(theta_rad):
-    """Interpolate Katja's fitted sputter yield for angles in radians.
-
-    The CSV is loaded only once. Values above its 89-degree range are zero,
-    matching the extrapolation policy of :func:`sim_yield_eb2ev`.
-    """
-    angle_deg = np.rad2deg(np.asarray(theta_rad))
-    angles, yields = _load_default_sputter_yield_data()
-    return np.interp(angle_deg, angles, yields, left=yields[0], right=0.0)
 
 ########################################################################
 
@@ -696,7 +636,7 @@ def process_full_target(
     total_passes=None,
     initial_slice_count: int = 5,
     initial_slice_depth_factor: float = 0.5,
-    sputter_yield_func: Callable = large_angle_sputter_yield,
+    sputter_yield_func: Callable = None,
     max_yield_change: Optional[float] = None,
     relative_yield_change: bool = False,
     min_fraction_step: float = 1e-4,
@@ -832,7 +772,7 @@ def process_full_target(
             N,
             n_iter=20
         )
-
+        # TODO normally the whole fista part just doesn't really change anything, user should maybe be able to directly turn this off
         print("Estimated Lipschitz:", L_est)
 
         if len(dwell_maps) == 0:
