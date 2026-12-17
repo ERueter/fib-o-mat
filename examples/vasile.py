@@ -5,7 +5,7 @@ from fibomat import shapes, raster_styles
 from fibomat.linalg import Vector
 from fibomat.default_backends.fei import FEIStreamFile
 from fibomat.shapes import ParametricCurve
-from fibomat.optimize import vasile_with_fft_structured as vas
+from fibomat.optimize import vasile as vas
 import numpy as np
 from scipy.signal import fftconvolve
 from scipy.ndimage import gaussian_filter1d
