@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.9.1] - 2026-12-18
 
 ### Fixed
 - Python 3.8 with pint 0.21 (the newest pint for Python 3.8): `DDDMill` and `MatrixMill` used `pint.registry.Quantity`, which does not exist in that version, so the package could not be imported. They use `pint.Quantity` now.
