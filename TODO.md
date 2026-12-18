@@ -92,3 +92,10 @@ Open points which are postponed on purpose.
 - Docs: the pages for `ContourParallel`, `Spiral`, `fibomat.optimize` and `fibomat.from_file` are placeholders until these are reworked.
 - Docs: the plots are self-contained (about 1.2 MB each), so the built docs are large; consider sharing bokeh.js between plots.
 - Docs: the version switcher (`docs/_static/switcher.json`) must get an entry for every release.
+
+## Vasile Optimizer
+- the `vasile.py` file breaks the object oriented structure the rest of fibomat has. Restructure this into some kind of `Vasile-Optimizer`-class.
+- there is a mismatch between unit-use in the vasile code (absolute values which are implicitly in SI) and the rest of the fibomat
+- the user should be able to turn off the whole fista part without having to go into the source code
+- an example for using the forward simulation to check effects of using the wrong sputteryield would be nice
+- more information on physical effects of different parameters

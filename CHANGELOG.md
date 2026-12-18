@@ -3,6 +3,8 @@
 All notable changes to this project are documented in this file.
 
 ## [Unreleased]
+- A new rasterstyle `PixelSpiral`was added.
+- An implementation of sputteryield dependend dwell time calculation was added.
 
 ## [0.8.5] - 2026-12-18
 
