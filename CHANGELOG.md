@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- GitHub workflow `ci.yml` runs on pull requests and on pushed version tags (`v*`), not on every push to a branch.
+- The macOS jobs are disabled for now: the macOS test job in `ci.yml` and the macOS wheel builds in `release.yml` are commented out.
+
 ## [0.8.4] - 2026-12-18
 
 ## [0.8.3] - 2026-12-18
