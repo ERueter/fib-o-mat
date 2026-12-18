@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Documentation builds again with warnings as errors: heading levels and underlines in the mill page, and missing blank lines after code blocks on the exporting and dwell time optimization pages.
+
 ## [0.9.1] - 2026-12-18
 
 ### Fixed

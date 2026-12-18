@@ -34,7 +34,7 @@ The dwell time must be a dimensioned value with the dimension time and the numbe
 
 
 Position-dependent dwell (DDDMill)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 If the dwell time depends on the physical location, use a ``DDDMill``-style object which holds a function
 ``dwell_time(point: np.ndarray) -> Quantity`` and an integer ``repeats``. The provided ``Mill`` above is a convenience
 wrapper that builds a constant function for you. You can also subclass or construct a ``DDDMill`` directly.
@@ -50,7 +50,7 @@ Example of a custom DDD mill (callable returns a pint quantity)::
 
 
 Matrix-based dwell map: ``MatrixMill``
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ``MatrixMill`` allows supplying a 2D numpy array of dwell values (e.g. from an image) together with a pixel size ``dx``
 and an ``origin``. It converts a point (x, y) to matrix indices and returns the corresponding dwell as a pint quantity.
 
@@ -105,10 +105,10 @@ Defining an ion beam shape
 --------------------------
 For dose calculations or optimization routines the beam shape is required. The package provides ion beam descriptions
 under ``fibomat.mill.ionbeam`` (for example ``GaussBeam``). A Gaussian beam is constructed from a full-width-half-maximum
-and a current::
+and a current.
 
 |:test_tube:| Defining an ion beam shape
-++++++++++++++++++++++++++++++++++++++++
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 For dose calculations or optimization routines, for example, the beam shape must be known.
 For this, the fib-o-mat package provides the :class:`~fibomat.mill.GaussBeam` class. As the name indicates, this class describes the ion beam with a Gaussian shape. A custom beam profile is defined by deriving from :class:`~fibomat.mill.IonBeam`.
@@ -157,7 +157,7 @@ The subsections refer to examples in the git repository at `<https://github.com/
 if the current directory is the root of the fib-o-mat repository. ``spot.py`` can be replaced by all other scripts in the ``examples/raster_styles`` directory. See also :ref:`ion beam simulation <user_guide/exporting_visualization:ion beam simulation>`.
 
 Zero-dimensional
-++++++++++++++++
+~~~~~~~~~~~~~~~~
 
     - :class:`~fibomat.raster_styles.zero_d.SingleSpot`
     - :class:`~fibomat.raster_styles.zero_d.PreRasterized`
@@ -169,7 +169,7 @@ Examples:
     * |:test_tube:| `manual rasterization <https://github.com/fib-o-mat/fib-o-mat/blob/main/examples/raster_styles/pre_rasterized.py>`__
 
 One-dimensional
-+++++++++++++++
+~~~~~~~~~~~~~~~
 
 The only raster style for one-dimensional shapes is the :class:`~fibomat.raster_styles.one_d.Curve` style.
 This style expects a pitch (the distance between neighboring spots, measured along the curve) and a scan sequence. The first spot is the start of the curve. All three possible scan sequences are visualized below.
@@ -189,7 +189,7 @@ Examples:
     * `all one-dimensional styles <https://github.com/fib-o-mat/fib-o-mat/blob/main/examples/raster_styles/one_dim.py>`__
 
 Two-dimensional
-+++++++++++++++
+~~~~~~~~~~~~~~~
 
 fib-o-mat includes two different rasterization methods for two-dimensional shapes (:class:`~fibomat.raster_styles.two_d.LineByLine` and :class:`~fibomat.raster_styles.two_d.ContourParallel`).
 Both rasterization styles fill a given shape with lines or curves. The order of these lines and curves is defined by a scan sequence.
@@ -197,7 +197,7 @@ All available scan sequences are shown below.
 
 
 :class:`~fibomat.raster_styles.two_d.LineByLine` rasterization
-****************************************************************
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 The line-by-line rasterization style rasterizes a closed shape by sweeping a line over it. This style is commonly supported by other (proprietary) patterning software.
 
@@ -231,7 +231,7 @@ For a double serpentine, the directions of the lines alternate over the whole se
 
 
 :class:`~fibomat.raster_styles.two_d.ContourParallel` offset rasterization
-***************************************************************************
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
 This style generates contour-parallel offset curves of the passed shape to rasterize it.
 
@@ -240,7 +240,7 @@ This style generates contour-parallel offset curves of the passed shape to raste
 .. To decrease the influence of artifacts due to offsetting, this rasterization style supports optimizing the rasterized dwell points. See the use case :ref:`use_cases/plasmonic_antennas:plasmonic tetramer antennas based on single-crystalline gold flakes` for a usage example of the optimization process.
 
 :class:`~fibomat.raster_styles.two_d.spiral.Spiral` spiral rasterization
-**************************************************************************
+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 The spiral rasterstyle rasterizes a shape by taking the circumcircle of the shape's bounding box, then filling this circle with an archimedian spiral and rasterizing this spiral as a 1-dim shape. This style expects two pitch-parameters: The pitch determines with what pitch the spiral should be rasterized, the spiral pitch determines how dense the spiral arms are supposed to be. Furthermore the user can decide in which direction the spiral shall be rasterized: From the inside to the outside, in reverse direction, or from inside to outside and then back in the reversed sense. See :doc:`../use_cases/sil_mill_guide` for an example. 
 .. note:: The spiral rasterstyle is still under development and so far, no matter which scan style the user passes over, the consecutive scan is used. Also there might be problems with complex shapes, eg. shapes with holes. Please report errors via git issue.
 
@@ -253,6 +253,6 @@ Examples:
     * `various ContourParallel styles <https://github.com/fib-o-mat/fib-o-mat/blob/main/examples/raster_styles/contour_parallel.py>`__
 
 Spirals
-*******
++++++++
 
 The :class:`~fibomat.raster_styles.two_d.Spiral` style fills a shape with an Archimedean spiral (``Spiral(pitch, spiral_pitch, scan_sequence, direction)``): ``pitch`` is the distance between the spots on the spiral and ``spiral_pitch`` the distance between the arms. The ``direction`` is ``'outwards'``, ``'inwards'`` or ``'out-in'``. This style is not reworked yet.

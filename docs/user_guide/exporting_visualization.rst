@@ -89,6 +89,7 @@ The second backend :class:`~fibomat.default_backends.fei.FEIStreamFile` produces
     Number of times the microscope shall repeat the file
     t1 x1 y1
     ...
+
 That is, the dwell times are automatically converted to units of 25 ns. The field of view gets included in the filename. The number of repeats as well as a margin (the ratio of the field of view that should be filled by the pattern) have to be handed over as a parameter.
 
 ::
