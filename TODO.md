@@ -94,6 +94,7 @@ Open points which are postponed on purpose.
 - Docs: the version switcher (`docs/_static/switcher.json`) must get an entry for every release.
 
 ## Vasile Optimizer
+- the `vasile.py` file breaks the object oriented structure the rest of fibomat has. Restructure this into some kind of `Vasile-Optimizer`-class.
 - there is a mismatch between unit-use in the vasile code (absolute values which are implicitly in SI) and the rest of the fibomat
 - the user should be able to turn off the whole fista part without having to go into the source code
 - an example for using the forward simulation to check effects of using the wrong sputteryield would be nice
