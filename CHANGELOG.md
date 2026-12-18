@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file.
 - `PatterningDurationCalculator` estimates the time of a `DoseMill` with a dose (no repeats): the dose times the length (line dose), the area (area dose) or one spot (spot dose), divided by the beam current. The spot size is not needed. Mills with repeats are estimated as before.
 
 ### Fixed
+- Tests of the NPVE step and repeat files compare numbers with a relative tolerance of 1e-9 (the last digits of a coordinate depend on the math library of the platform). Element names, attributes, order, count and text are still compared exactly.
 - Tests on Windows: the compiled measure tool is checked against a hash of its TypeScript source with normalized (LF) line endings, and `.gitattributes` keeps both files with LF. The browser test converts the file URL with `url2pathname`.
 
 ## [0.8.2] - 2026-11-04
