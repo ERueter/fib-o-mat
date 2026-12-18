@@ -31,7 +31,6 @@ jobs:
           - {os: ubuntu-24.04, python: '3.10'}
           - {os: ubuntu-24.04, python: '3.14'}
           - {os: windows-2025, python: '3.14'}
-          # - {os: macos-latest, python: '3.14'}
 
     steps:
       - uses: actions/checkout@v7

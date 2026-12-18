@@ -28,9 +28,6 @@ jobs:
           - {platform: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64}
           - {platform: windows-x64, os: windows-2025, target: x64, python-arch: x64}
           - {platform: windows-arm64, os: windows-11-arm, target: aarch64, python-arch: arm64}
-          # macOS: Intel wheels on an Intel runner, arm64 wheels on the current arm runner
-          # - {platform: macos-x86_64, os: macos-26-intel, target: x86_64}
-          # - {platform: macos-aarch64, os: macos-latest, target: aarch64}
 
     steps:
       - uses: actions/checkout@v7
@@ -91,8 +88,6 @@ jobs:
           - {platform: windows-x64, os: windows-2025, python: '3.8'}
           - {platform: windows-x64, os: windows-2025, python: '3.14'}
           - {platform: windows-arm64, os: windows-11-arm, python: '3.14'}
-          - {platform: macos-aarch64, os: macos-latest, python: '3.14'}
-          - {platform: macos-x86_64, os: macos-26-intel, python: '3.14'}
 
     steps:
       - uses: actions/checkout@v7
@@ -144,7 +139,7 @@ jobs:
         shell: bash
         run: |
           ls -l dist
-          test "$(ls dist/*.whl | wc -l)" -eq 6
+          test "$(ls dist/*.whl | wc -l)" -eq 4
           test "$(ls dist/*.tar.gz | wc -l)" -eq 1
 
       - uses: pypa/gh-action-pypi-publish@release/v1
