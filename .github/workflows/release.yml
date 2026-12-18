@@ -28,9 +28,9 @@ jobs:
           - {platform: linux-aarch64, os: ubuntu-24.04-arm, target: aarch64}
           - {platform: windows-x64, os: windows-2025, target: x64, python-arch: x64}
           - {platform: windows-arm64, os: windows-11-arm, target: aarch64, python-arch: arm64}
-          # both macOS wheels are built on Apple silicon, the x86_64 wheel is cross compiled
-          - {platform: macos-x86_64, os: macos-15, target: x86_64}
-          - {platform: macos-aarch64, os: macos-15, target: aarch64}
+          # macOS: Intel wheels on an Intel runner, arm64 wheels on the current arm runner
+          - {platform: macos-x86_64, os: macos-26-intel, target: x86_64}
+          - {platform: macos-aarch64, os: macos-latest, target: aarch64}
 
     steps:
       - uses: actions/checkout@v7
@@ -91,8 +91,8 @@ jobs:
           - {platform: windows-x64, os: windows-2025, python: '3.8'}
           - {platform: windows-x64, os: windows-2025, python: '3.14'}
           - {platform: windows-arm64, os: windows-11-arm, python: '3.14'}
-          - {platform: macos-aarch64, os: macos-15, python: '3.14'}
-          - {platform: macos-x86_64, os: macos-15-intel, python: '3.14'}
+          - {platform: macos-aarch64, os: macos-latest, python: '3.14'}
+          - {platform: macos-x86_64, os: macos-26-intel, python: '3.14'}
 
     steps:
       - uses: actions/checkout@v7

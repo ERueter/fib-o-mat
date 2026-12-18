@@ -442,8 +442,10 @@ class TestOutput:
         self.backend().show()
         assert len(opened) == 1 and opened[0].startswith('file://') and opened[0].endswith('.html')
         import pathlib
-        from urllib.parse import unquote, urlparse
-        assert 'Bokeh' in pathlib.Path(unquote(urlparse(opened[0]).path)).read_text(encoding='utf-8')
+        from urllib.parse import urlparse
+        from urllib.request import url2pathname
+        # url2pathname converts the path of the file URL to the path of the platform (e.g. C:\\... on Windows)
+        assert 'Bokeh' in pathlib.Path(url2pathname(urlparse(opened[0]).path)).read_text(encoding='utf-8')
 
     def test_layout_plot(self, tmp_path, monkeypatch):
         opened = []

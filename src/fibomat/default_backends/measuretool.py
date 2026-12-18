@@ -56,14 +56,22 @@ MEASURE_TOOL_AVAILABLE: bool = supports_measure_tool(bokeh.__version__)
 """True if the installed version of bokeh can run the measure tool. Otherwise, plots do not contain the tool."""
 
 
+def source_digest() -> str:
+    """SHA-256 of the TypeScript source with LF line endings.
+
+    Git on Windows may check the source out with CRLF line endings, so the line endings are normalized before hashing.
+    """
+    return hashlib.sha256(_SOURCE.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+
+
 def _compiled_code() -> t.Optional[str]:
     """The compiled tool or None if it does not exist or does not belong to the TypeScript source."""
     if not _COMPILED.exists():
         return None
 
+    # read_text uses universal newlines, so the header line has no carriage return
     header, _, code = _COMPILED.read_text(encoding='utf-8').partition('\n')
-    digest = hashlib.sha256(_SOURCE.read_bytes().decode('utf-8').encode('utf-8')).hexdigest()
-    if header != f'// source-sha256: {digest}':
+    if header != f'// source-sha256: {source_digest()}':
         return None
 
     return code

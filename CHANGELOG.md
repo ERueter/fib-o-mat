@@ -11,13 +11,14 @@ All notable changes to this project are documented in this file.
 ## [0.8.2] - 2026-11-04
 
 ### Fixed
+- Tests on Windows: the compiled measure tool is checked against a hash of its TypeScript source with normalized (LF) line endings, and `.gitattributes` keeps both files with LF. The browser test converts the file URL with `url2pathname`.
 - With pint 0.26 (Python >= 3.12), micro was written with the Greek letter `μ` instead of the micro sign `µ`, which changed file names (FEI), file headers (spot list) and labels. The registry of fib-o-mat writes `µ` with every version of pint; both characters are still accepted as input.
 - On Python 3.9 and 3.10, `splipy` 1.8.2 (the newest version for these Python versions) does not work with numpy 2: numpy is restricted to `< 2` there.
 
 ## [0.8.1] - 2026-11-03
 
 ### Changed
-- GitHub workflows: `release.yml` replaces `build_wheels.yml` and `build_wheel_and_pypi_upload.yml`. It builds wheels for Linux and Windows (x86_64 and arm64) and macOS (x86_64, cross compiled on Apple silicon, and arm64) on current runners, tests every wheel (Python 3.8 and 3.14) and uploads to PyPI with trusted publishing, only for published releases and only if all builds and tests pass. The retired runners `macos-13` and `macos-14` and the actions on Node 20 are replaced.
+- GitHub workflows: `release.yml` replaces `build_wheels.yml` and `build_wheel_and_pypi_upload.yml`. It builds wheels for Linux and Windows (x86_64 and arm64) and macOS (x86_64 on `macos-26-intel`, arm64 on `macos-latest`) on current runners, tests every wheel (Python 3.8 and 3.14) and uploads to PyPI with trusted publishing, only for published releases and only if all builds and tests pass. The retired runners `macos-13` and `macos-14` and the actions on Node 20 are replaced.
 
 ### Added
 - Read the Docs fails the build on warnings (`fail_on_warning: true` in `.readthedocs.yml`), so broken documentation is not published.
