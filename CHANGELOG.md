@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.8.5] - 2026-12-18
 
 ### Changed
 - GitHub workflow `ci.yml` runs on pull requests and on pushed version tags (`v*`), not on every push to a branch.
