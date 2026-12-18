@@ -40,7 +40,7 @@ class MatrixMill(DDDMill):
 
         super().__init__(dwell_time=self._lookup_dwell, repeats=repeats)
 
-    def _lookup_dwell(self, point) -> pint.registry.Quantity:
+    def _lookup_dwell(self, point) -> pint.Quantity:
         """Dwell time of the pixel whose centre is closest to `point` (given in :attr:`unit`)."""
         x, y = point
         ix = int(round((x - self.origin[0]) / self.dx))
