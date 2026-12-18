@@ -29,8 +29,8 @@ jobs:
           - {platform: windows-x64, os: windows-2025, target: x64, python-arch: x64}
           - {platform: windows-arm64, os: windows-11-arm, target: aarch64, python-arch: arm64}
           # macOS: Intel wheels on an Intel runner, arm64 wheels on the current arm runner
-          - {platform: macos-x86_64, os: macos-26-intel, target: x86_64}
-          - {platform: macos-aarch64, os: macos-latest, target: aarch64}
+          # - {platform: macos-x86_64, os: macos-26-intel, target: x86_64}
+          # - {platform: macos-aarch64, os: macos-latest, target: aarch64}
 
     steps:
       - uses: actions/checkout@v7

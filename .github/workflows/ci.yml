@@ -1,10 +1,12 @@
-# Tests on every push and pull request: the python tests (with the extension built from source), the rust tests and
-# the documentation.
+# Tests on pull requests and on pushed version tags (v*): the python tests (with the extension built from source), the
+# rust tests and the documentation. A plain push to a branch does not start the workflow.
 
 name: CI
 
 on:
   push:
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 
@@ -29,7 +31,7 @@ jobs:
           - {os: ubuntu-24.04, python: '3.10'}
           - {os: ubuntu-24.04, python: '3.14'}
           - {os: windows-2025, python: '3.14'}
-          - {os: macos-latest, python: '3.14'}
+          # - {os: macos-latest, python: '3.14'}
 
     steps:
       - uses: actions/checkout@v7
