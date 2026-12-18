@@ -17,7 +17,8 @@ COMPILED = pathlib.Path(measuretool.__file__).with_name('measuretool.js')
 def test_compiled_file_belongs_to_the_source():
     # fails if measuretool.ts was changed without running `python scripts/build_measuretool.py`
     assert COMPILED.exists(), 'run python scripts/build_measuretool.py'
-    digest = hashlib.sha256(SOURCE.read_bytes()).hexdigest()
+    # LF line endings, also on Windows where git may check the source out with CRLF
+    digest = hashlib.sha256(SOURCE.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
     assert COMPILED.read_text(encoding='utf-8').startswith(f'// source-sha256: {digest}\n')
     assert measuretool._compiled_code() is not None  # pylint: disable=protected-access
 

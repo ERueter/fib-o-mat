@@ -21,7 +21,7 @@ class DDDMill(MillBase):
     def __init__(self, dwell_time: types.FunctionType, repeats: int):
 
             try:
-                if dwell_time.__annotations__["return"] is not pint.registry.Quantity:
+                if dwell_time.__annotations__["return"] is not pint.Quantity:
                     raise TypeError("dwell_time must give quantities")
             except:  # User should be free not to typehint
                 print("No Typehint for dwell_time, please check if function returns quantites.")

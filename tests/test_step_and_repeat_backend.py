@@ -3,9 +3,10 @@
 The golden master tests compare the generated XML with files which were created with the backend before its rework
 (`tests/sar_corpus.py`): the file format must not change at all.
 """
+import math
 import pathlib
-import re
 import warnings
+import xml.etree.ElementTree as ET
 
 import pytest
 import xmltodict
@@ -27,9 +28,30 @@ from sar_corpus import curve, dose_mill, lines, outlined, repeats_mill, single_s
 GOLDEN = pathlib.Path(__file__).parent / 'data' / 'sar_golden'
 
 
-def normalized(xml):
-    """Remove the whitespace inside of empty elements: it does not matter and depends on the version of xmltodict."""
-    return re.sub(r'<(\w+)>\s+</\1>', r'<\1></\1>', xml)
+def assert_same_file(generated, expected):
+    """Assert that two NPVE files are the same.
+
+    Element names, attributes, the order and the number of elements and all strings must be identical. Numbers may differ
+    in the last digits, because the math library of the platform (used by the extension) rounds differently; NPVE does not
+    resolve such differences. Whitespace around the text of elements does not matter.
+    """
+    def parse(xml):
+        return ET.fromstring(xml.split('\n', 1)[1])  # without the declaration
+
+    def compare(a, b, path):
+        assert a.tag == b.tag and a.attrib == b.attrib, f'{path}: element or attributes differ'
+        assert len(a) == len(b), f'{path}/{a.tag}: number of elements differs'
+        text_a, text_b = (a.text or '').strip(), (b.text or '').strip()
+        if text_a != text_b:
+            try:
+                numbers_are_close = math.isclose(float(text_a), float(text_b), rel_tol=1e-9, abs_tol=1e-12)
+            except ValueError:
+                numbers_are_close = False
+            assert numbers_are_close, f'{path}/{a.tag}: {text_a!r} != {text_b!r}'
+        for i, (child_a, child_b) in enumerate(zip(a, b)):
+            compare(child_a, child_b, f'{path}/{a.tag}[{i}]')
+
+    compare(parse(generated), parse(expected), '')
 
 
 @pytest.mark.parametrize('name', sorted(sar_corpus.cases()))
@@ -38,7 +60,7 @@ def test_file_format_did_not_change(name):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         generated = layout.export(NPVEStepAndRepeat, **kwargs)._to_str()  # pylint: disable=protected-access
-    assert normalized(generated) == normalized((GOLDEN / f'{name}.xml').read_text(encoding='utf-8'))
+    assert_same_file(generated, (GOLDEN / f'{name}.xml').read_text(encoding='utf-8'))
 
 
 def test_all_golden_files_are_used():
@@ -367,3 +389,26 @@ class TestOutlineStyle:
                 LineByLineOutlined(**{**base, key: 1})
         with pytest.raises(ValueError, match='alpha'):
             LineByLineOutlined(**{**base, 'alpha': 4.})
+
+
+class TestAssertSameFile:
+    HEADER = '<?xml version="1.0" encoding="iso-8859-1"?>\n'
+
+    def test_numbers_may_differ_in_the_last_digits(self):
+        assert_same_file(self.HEADER + '<a><X>2.36142050635</X></a>', self.HEADER + '<a><X>2.3614205064</X></a>')
+
+    def test_other_differences_are_rejected(self):
+        for changed in ('<a><X>2.5</X></a>', '<a><Y>2.3614205064</Y></a>', '<b><X>2.3614205064</X></b>',
+                        '<a><X>2.3614205064</X><X>1</X></a>', '<a><X>2.3614205064</X><X/></a>'):
+            with pytest.raises(AssertionError):
+                assert_same_file(self.HEADER + '<a><X>2.3614205064</X></a>', self.HEADER + changed)
+
+    def test_text_and_attributes_are_exact(self):
+        with pytest.raises(AssertionError):
+            assert_same_file(self.HEADER + '<a>true</a>', self.HEADER + '<a>false</a>')
+        with pytest.raises(AssertionError):
+            assert_same_file(self.HEADER + '<a x="1"/>', self.HEADER + '<a x="2"/>')
+
+    def test_whitespace_does_not_matter(self):
+        assert_same_file(self.HEADER + '<a>\n  <b></b>\n</a>', self.HEADER + '<a><b> </b></a>')
+

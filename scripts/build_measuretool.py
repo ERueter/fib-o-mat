@@ -25,8 +25,9 @@ def main() -> int:
         print(compiled.error, file=sys.stderr)
         return 1
 
+    # the source is read with universal newlines (LF), the file is written with LF on every platform
     digest = hashlib.sha256(code.encode('utf-8')).hexdigest()
-    TARGET.write_text(f'// source-sha256: {digest}\n{compiled.code}\n', encoding='utf-8')
+    TARGET.write_bytes(f'// source-sha256: {digest}\n{compiled.code}\n'.encode('utf-8'))
     print(f'wrote {TARGET}')
     return 0
 

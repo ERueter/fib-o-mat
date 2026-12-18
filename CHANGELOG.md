@@ -3,8 +3,42 @@
 All notable changes to this project are documented in this file.
 
 ## [Unreleased]
+
+## [0.9.2] - 2026-12-18
+
+### Fixed
+- Documentation builds again with warnings as errors: heading levels and underlines in the mill page, and missing blank lines after code blocks on the exporting and dwell time optimization pages.
+
+## [0.9.1] - 2026-12-18
+
+### Fixed
+- Python 3.8 with pint 0.21 (the newest pint for Python 3.8): `DDDMill` and `MatrixMill` used `pint.registry.Quantity`, which does not exist in that version, so the package could not be imported. They use `pint.Quantity` now.
+
+## [0.9.0] - 2026-12-18
 - A new rasterstyle `PixelSpiral`was added.
 - An implementation of sputteryield dependend dwell time calculation was added.
+
+## [0.8.5] - 2026-12-18
+
+### Changed
+- GitHub workflow `ci.yml` runs on pull requests and on pushed version tags (`v*`), not on every push to a branch.
+- macOS is removed from the CI: the macOS test job in `ci.yml` and the macOS wheel builds and tests in `release.yml` are gone. The release check expects 4 wheels (Linux and Windows).
+
+## [0.8.4] - 2026-12-18
+
+### Fixed
+- Tests of the NPVE step and repeat files compare numbers with a relative tolerance of 1e-9 (the last digits of a coordinate depend on the math library of the platform). Element names, attributes, order, count and text are still compared exactly.
+
+## [0.8.3] - 2026-12-18
+
+### Changed
+- macOS wheels in the release workflow: x86_64 on `macos-26-intel`, arm64 on `macos-latest` (the retired `macos-13` and `macos-14` runners are no longer used).
+
+### Added
+- `PatterningDurationCalculator` estimates the time of a `DoseMill` with a dose (no repeats): the dose times the length (line dose), the area (area dose) or one spot (spot dose), divided by the beam current. The spot size is not needed. Mills with repeats are estimated as before.
+
+### Fixed
+- Tests on Windows: the compiled measure tool is checked against a hash of its TypeScript source with normalized (LF) line endings, and `.gitattributes` keeps both files with LF. The browser test converts the file URL with `url2pathname`.
 
 ## [0.8.2] - 2026-11-04
 

@@ -93,6 +93,7 @@ The target is a 2D array with the depth (in metres, positive into the sample) of
 A structure narrower than the beam cannot be milled. Hence, the target should be blurred with the beam profile first, which gives the target that can be reached ::
 
     Z_blurred = vasile.preprocess_Z(Z_target, config)
+
 It is normally a good idea to avoid to steep angles in the target.
 
 |:test_tube:| Sampling the target from a mill

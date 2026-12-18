@@ -1,0 +1,3 @@
+# the compiled measure tool is checked by a hash of its source: both files must keep LF line endings on every platform
+src/fibomat/default_backends/measuretool.ts text eol=lf
+src/fibomat/default_backends/measuretool.js text eol=lf
