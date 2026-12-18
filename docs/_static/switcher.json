@@ -11,6 +11,11 @@
     "preferred": true
   },
   {
+    "name": "0.8.4",
+    "version": "v0.8.4",
+    "url": "https://fib-o-mat.readthedocs.io/en/v0.8.4/"
+  },
+  {
     "name": "0.8.3",
     "version": "v0.8.3",
     "url": "https://fib-o-mat.readthedocs.io/en/v0.8.3/"
