@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.8.3] - 2026-12-18
 
 ### Changed
 - macOS wheels in the release workflow: x86_64 on `macos-26-intel`, arm64 on `macos-latest` (the retired `macos-13` and `macos-14` runners are no longer used).
